@@ -1,7 +1,7 @@
 // sw.js — keeps a copy of the app on the phone so it opens without internet.
 // Strategy: try the network first (always the newest version), fall back to the saved copy.
 // Supabase requests are never cached (they always go to the network).
-const CACHE = 'cashtrack-v2';
+const CACHE = 'cashtrack-v3';
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'store.js', 'sync.js', 'xlsx.js', 'app.js',
   'vendor/supabase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

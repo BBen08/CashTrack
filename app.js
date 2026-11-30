@@ -2,7 +2,7 @@
 (function () {
   const C = window.CASHTRACK_CONFIG || {};
   const APP = C.APP_NAME || 'CashTrack';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   document.title = APP;
 
   const DEFAULT_CATS = [['Supermarket', '🛒'], ['Restaurant/campus', '🍽️'], ['Cleaning supplies', '🧽'], ['House', '🏠'],
@@ -87,8 +87,53 @@
     Sync.syncNow();
   };
 
+  /* ---------- WEEK view (choice in Settings, saved per phone) ---------- */
+  const VIEW_KEY = 'cashtrack-view';
+  try { ui.view = localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'month'; } catch (e) { ui.view = 'month'; }
+  const weekOf = s => { const d = toDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); }; // Monday
+  // the month an expense on this date belongs to (latest month that started on or before it)
+  function monthForDate(s) { const ms = months(); let r = ms[0] || null; for (const m of ms) if (m.start_date <= s) r = m; return r; }
+  window.setView = v => { ui.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) {} ui.weekStart = null; render(); };
+  window.shiftWeek = d => { ui.weekStart = addDays(ui.weekStart || weekOf(today()), 7 * d); render(); };
+
+  function vWeek() {
+    const ws = ui.weekStart || weekOf(today()), we = addDays(ws, 6), thisWeek = ws === weekOf(today());
+    const inW = d => d >= ws && d <= we;
+    const ex = exps().filter(e => inW(e.spent_on)), inc = incs().filter(e => inW(e.received_on));
+    const spent = sum(ex), got = sum(inc), left = r2(got - spent);
+    const per = c => sum(ex.filter(e => e.category_id === c.id));
+    const shown = cats(true).filter(c => !c.hidden || per(c)), max = Math.max(1, ...shown.map(per));
+    const first = [...exps().map(e => e.spent_on), ...incs().map(e => e.received_on)].reduce((m, d) => d < m ? d : m, today());
+    const list = ex.sort((a, b) => b.spent_on.localeCompare(a.spent_on) || (b.created || 0) - (a.created || 0));
+    const s = settings(), usual = s.allowance_every !== 'month' ? s.allowance_amount : 0;
+    return `<div class="top"><h1>${thisWeek ? 'This week' : 'Week of ' + short(ws)}</h1><div class="mswitch">
+      <button onclick="shiftWeek(-1)" ${ws <= weekOf(first) ? 'disabled' : ''} aria-label="Previous week">‹</button>
+      <button onclick="shiftWeek(1)" ${thisWeek ? 'disabled' : ''} aria-label="Next week">›</button></div></div>
+    <div class="card balance">
+      <div class="label">Left this week · ${short(ws)} – ${short(we)}</div>
+      <div class="big ${left < 0 ? 'neg' : ''}">${eur(left)}</div>
+      <div class="pair"><div class="in"><small>Received this week</small><b>${eur(got)}</b></div>
+      <div class="out"><small>Spent this week</small><b>${eur(spent)}</b></div></div>
+      <div class="bar"><i style="width:${got ? Math.min(100, spent / got * 100) : (spent ? 100 : 0)}%"></i></div>
+      ${!got && usual && thisWeek ? `<p class="note" style="margin:10px 0 0">No allowance added this week yet. <a href="#" onclick="event.preventDefault();openIncome()">Add € ${xl(usual)}</a></p>` : ''}
+    </div>
+    <h2>Per category</h2>
+    <div class="card list">${shown.map(c => { const v = per(c); return `
+      <div class="cat ${v ? '' : 'zero'}"><div class="dot">${esc(icon(c))}</div>
+      <div class="name">${esc(c.name)}<div class="mini"><i style="width:${v / max * 100}%"></i></div></div>
+      <div class="amt">${v ? eur(v) : '–'}</div></div>`; }).join('')}</div>
+    <h2>Expenses · ${list.length}</h2>
+    <div class="card list">${list.length ? list.map(e => { const c = catOf(e.category_id); return `
+      <div class="exp"><div class="meta">${esc(icon(c))} ${esc(c.name)}${e.note ? ' · ' + esc(e.note) : ''}<small>${fmtDate(e.spent_on)}</small></div>
+      <div class="amt">${eur(e.amount)}</div>
+      <button class="iconbtn" title="Edit" aria-label="Edit" onclick="openAdd('${e.id}')">✎</button>
+      <button class="iconbtn" title="Delete" aria-label="Delete" onclick="del('expenses','${e.id}')">🗑</button></div>`; }).join('')
+      : '<div class="empty">No expenses this week. Tap ＋ Expense.</div>'}</div>`;
+  }
+
   /* ---------- MONTH ---------- */
   function vMonth() {
+    if (ui.view === 'week') return vWeek();
     const m = cur();
     if (!m) return header('No months yet', false) + `<div class="card empty">Add a month in Settings.</div>`;
     const spent = spentIn(m.id), got = gotIn(m.id), left = r2(got - spent), cs = cats(false);
@@ -104,8 +149,8 @@
     <div class="card balance">
       <div class="label">Left this month</div>
       <div class="big ${left < 0 ? 'neg' : ''}">${eur(left)}</div>
-      <div class="pair"><div class="in"><small>Received</small><b>${eur(got)}</b></div>
-      <div class="out"><small>Spent</small><b>${eur(spent)}</b></div></div>
+      <div class="pair"><div class="in"><small>Received this month</small><b>${eur(got)}</b></div>
+      <div class="out"><small>Spent this month</small><b>${eur(spent)}</b></div></div>
       <div class="bar"><i style="width:${got ? Math.min(100, spent / got * 100) : (spent ? 100 : 0)}%"></i></div>
     </div>
     <h2>Per category</h2>
@@ -234,6 +279,11 @@
     const used = id => exps(id).length + incs(id).length;
     const cloud = Sync.enabled;
     return header('Settings', false) + `
+    <h2>First tab shows</h2>
+    <div class="card"><div class="seg" style="margin:0">
+      <button class="${ui.view !== 'week' ? 'on' : ''}" onclick="setView('month')">📅 Month</button>
+      <button class="${ui.view === 'week' ? 'on' : ''}" onclick="setView('week')">🗓 Week</button></div>
+      <p class="note" style="margin-bottom:0">Week = Monday to Sunday, handy with a weekly allowance. The Excel for your parents stays per month.</p></div>
     <h2>Categories</h2>
     <div class="card list">${cs.map((c, i) => `
       <div class="li ${c.hidden ? 'hidden' : ''}"><button class="dot" title="Change icon" onclick="catIcon('${c.id}')">${esc(icon(c))}</button>
@@ -481,14 +531,17 @@
     $('sheet').innerHTML = `<h3>${editing ? 'Edit expense' : 'New expense'}</h3>
       <div class="amount-in">€<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${editing ? xl(editing.amount) : ''}" oninput="chk()"></div>
       <div class="chips">${cs.map(c => `<button class="chip ${pick === c.id ? 'on' : ''}" data-id="${c.id}" onclick="pickCat(this)">${esc(icon(c))} ${esc(c.name)}</button>`).join('')}</div>
-      <div class="row2"><div class="field"><label>Date</label><input id="dt" type="date" value="${editing ? editing.spent_on : today()}"></div>
-      <div class="field"><label>Month</label><select id="mo">${ms.map(x => `<option value="${x.id}" ${(editing ? editing.month_id : m.id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+      <div class="row2"><div class="field"><label>Date</label><input id="dt" type="date" value="${editing ? editing.spent_on : today()}" onchange="autoMonth()"></div>
+      <div class="field"><label>Month</label><select id="mo">${ms.map(x => `<option value="${x.id}" ${(editing ? editing.month_id : defMonth(m).id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
       <div class="field"><label>Note (optional)</label><input id="nt" maxlength="120" placeholder="e.g. Albert Heijn" value="${editing ? esc(editing.note) : ''}"></div>
       <div class="err-msg" id="err"></div>
       <button class="primary" id="save" disabled onclick="saveExp()">Save</button>
       <button class="ghost" onclick="closeSheet()">Cancel</button>`;
     openSheet(); if (!editing) setTimeout(() => $('amt').focus(), 60); chk();
   };
+  // in week view the month follows the date; in month view it's the month you're looking at
+  const defMonth = m => (ui.view === 'week' && ui.tab === 'month' && monthForDate(today())) || m;
+  window.autoMonth = () => { const m = monthForDate($('dt').value || today()); if (m) $('mo').value = m.id; };
   window.pickCat = el => { pick = el.dataset.id; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === el)); chk(); };
   window.chk = () => {
     const b = $('save'); if (!b) return; const v = parse($('amt').value);
@@ -499,6 +552,7 @@
     const row = { amount: parse($('amt').value), category_id: pick, spent_on: $('dt').value || today(), month_id: $('mo').value, note: $('nt').value.trim(), deleted_at: null };
     if (editing) save('expenses', { id: editing.id, ...row }); else save('expenses', { ...row, created: Date.now() });
     if (row.month_id !== cur().id) ui.monthId = row.month_id;
+    if (ui.view === 'week') ui.weekStart = weekOf(row.spent_on);
     closeSheet(); render();
   };
   window.openIncome = id => {
@@ -506,8 +560,8 @@
     const ed = id ? Store.get('income', id) : null, s = settings(), ms = months();
     $('sheet').innerHTML = `<h3>${ed ? 'Edit received money' : 'Received money'}</h3>
       <div class="amount-in">€<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${xl(ed ? ed.amount : s.allowance_amount)}"></div>
-      <div class="row2"><div class="field"><label>Date</label><input id="dt" type="date" value="${ed ? ed.received_on : today()}"></div>
-      <div class="field"><label>Month</label><select id="mo">${ms.map(x => `<option value="${x.id}" ${(ed ? ed.month_id : m.id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+      <div class="row2"><div class="field"><label>Date</label><input id="dt" type="date" value="${ed ? ed.received_on : today()}" onchange="autoMonth()"></div>
+      <div class="field"><label>Month</label><select id="mo">${ms.map(x => `<option value="${x.id}" ${(ed ? ed.month_id : defMonth(m).id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
       <div class="field"><label>Note (optional)</label><input id="nt" maxlength="120" placeholder="e.g. extra for books" value="${ed ? esc(ed.note) : ''}"></div>
       <div class="err-msg" id="err"></div>
       <button class="primary" onclick="saveInc('${ed ? ed.id : ''}')">Save</button>
@@ -579,6 +633,8 @@
     if (!Store.hasRows('categories')) { $('view').innerHTML = vLoading(); nav.hidden = true; fab.hidden = true; return; }
     nav.hidden = false; fab.hidden = ui.tab !== 'month';
     document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+    const mb = document.querySelector('nav button[data-tab="month"]');
+    if (mb) mb.innerHTML = ui.view === 'week' ? '<span>🗓</span>Week' : '<span>📅</span>Month';
     const v = { month: vMonth, graphs: vGraphs, income: vIncome, export: vExport, settings: vSettings }[ui.tab];
     // keep focus/scroll stable when re-rendering because of a background sync
     const y = scrollY;
