@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CashTrack">
+<title>CashTrack</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app"><div id="view"></div></div>
+
+<button class="fab" id="fab" hidden onclick="openAdd()">＋ Expense</button>
+
+<nav id="nav" hidden><div>
+  <button data-tab="month" onclick="go('month')"><span>📅</span>Month</button>
+  <button data-tab="graphs" onclick="go('graphs')"><span>📈</span>Graphs</button>
+  <button data-tab="income" onclick="go('income')"><span>💶</span>Allowance</button>
+  <button data-tab="export" onclick="go('export')"><span>📊</span>Excel</button>
+  <button data-tab="settings" onclick="go('settings')"><span>⚙️</span>Settings</button>
+</div></nav>
+
+<div class="veil" id="veil" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet" role="dialog"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button onclick="undo()">Undo</button></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="store.js"></script>
+<script src="sync.js"></script>
+<script src="xlsx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
