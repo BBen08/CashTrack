@@ -2,7 +2,7 @@
 (function () {
   const C = window.CASHTRACK_CONFIG || {};
   const APP = C.APP_NAME || 'CashTrack';
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   document.title = APP;
 
   const DEFAULT_CATS = [['Supermarket', '🛒'], ['Restaurant/campus', '🍽️'], ['Cleaning supplies', '🧽'], ['House', '🏠'],
@@ -299,7 +299,7 @@
       <div class="li"><input value="${esc(m.name)}" onchange="monthSet('${m.id}','name',this.value)" aria-label="Month name">
       <input type="date" value="${m.start_date}" onchange="monthSet('${m.id}','start_date',this.value)" aria-label="Start date">
       <button class="iconbtn" title="${used(m.id) ? 'Has entries, cannot delete' : 'Delete month'}" aria-label="Delete month" ${used(m.id) ? 'disabled' : ''} onclick="monthDel('${m.id}')">🗑</button></div>`).join('')}
-      <div class="addrow"><input id="newMonth" placeholder="New month, e.g. December"><input id="newMonthDate" type="date" value="${today()}" style="flex:none;width:150px"></div>
+      <div class="addrow"><input id="newMonth" placeholder="New month, e.g. December"><input id="newMonthDate" type="date" value="${today()}"></div>
       <button class="ghost" style="margin:0 0 8px" onclick="addMonth()">＋ Add month</button>
     </div>
     <p class="note">The start date is only used for the day graph. A month can start on any day (like "Oktober (7okt)").</p>

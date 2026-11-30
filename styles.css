@@ -95,7 +95,15 @@ nav button.on{color:var(--accent);font-weight:600}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;min-width:0}
 .field label{font-size:12px;color:var(--muted)}
 .field input,.field select{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;width:100%;min-width:0}
-.row2{display:flex;gap:10px}.row2>*{flex:1}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.row2>*{min-width:0}
+/* date boxes: iPhone Safari gives them a fixed minimum width that overflows; reset it */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;overflow:hidden}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{margin:0 0 0 4px;padding:0}
+.field input,.field select{height:46px;line-height:24px}
+.field select{-webkit-appearance:none;appearance:none;padding-right:30px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 20px,calc(100% - 12px) 20px;background-size:5px 5px;background-repeat:no-repeat}
 .primary{width:100%;border:0;background:var(--accent);color:#fff;border-radius:12px;padding:13px;font-weight:650;font-size:16px}
 .primary:disabled{opacity:.4}
 .ghost{width:100%;border:1px solid var(--line);background:transparent;border-radius:12px;padding:12px;margin-top:8px}
@@ -123,7 +131,8 @@ table.xl tr.left td{background:#fff2cc;font-weight:600}
 .li{display:flex;align-items:center;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
 .li:last-child{border-bottom:0}
 .li input{flex:1;min-width:0;border:1px solid transparent;background:transparent;color:var(--text);padding:7px 8px;border-radius:8px;font:inherit;font-size:16px}
-.li input[type=date]{flex:none;width:150px;font-size:14px;color:var(--muted)}
+.li input[type=date]{flex:0 0 128px;width:128px;font-size:14px;color:var(--muted);padding:7px 6px}
+.addrow input[type=date]{flex:0 0 136px;width:136px;font-size:14px;padding:10px 8px}
 .li input:focus{border-color:var(--line);background:var(--bg);outline:0}
 .li.hidden input{color:var(--muted);text-decoration:line-through}
 .li .dot{width:30px;height:30px;font-size:15px;cursor:pointer}
